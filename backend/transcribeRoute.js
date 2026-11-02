@@ -4,7 +4,7 @@ const express = require("express");
 const multer = require("multer");
 const fs = require("fs");
 const path = require("path");
-const { v4: uuidv4 } = require("uuid");
+const { randomUUID } = require("crypto");
 
 const extractAudio = require("./extractAudio");
 const transcribeAudio = require("./transcribeAudio");
@@ -37,7 +37,7 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const fileExtension = path.extname(file.originalname);
-    cb(null, `${uuidv4()}${fileExtension}`);
+    cb(null, `${randomUUID()}${fileExtension}`);
   },
 });
 
@@ -163,7 +163,7 @@ router.post("/", upload.single("file"), async (req, res) => {
       return res.status(400).json({ error: "missing_file" });
     }
 
-    const jobId = uuidv4();
+    const jobId = randomUUID();
 
     const shouldGenerateSubtitles = req.body.generateSubtitles === "true";
 
