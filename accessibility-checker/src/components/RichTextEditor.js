@@ -5,7 +5,9 @@ import {
   Bold,
   Italic,
   Link2,
+  ImageIcon,
   List,
+  Quote,
   ListOrdered,
   Undo2,
   Redo2,
@@ -20,6 +22,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TurndownService from "turndown";
 import TextAlign from "@tiptap/extension-text-align";
+import Image from "@tiptap/extension-image";
 
 import { runAccessibilityChecks } from "../utils/rich-text/accessibilityRules";
 import { cleanPastedHtml } from "../utils/rich-text/pasteCleaner";
@@ -34,6 +37,12 @@ const EDITOR_CLASS =
   "[&_h3]:my-3 [&_h3]:text-xl [&_h3]:font-bold " +
   "[&_h4]:my-2 [&_h4]:text-lg [&_h4]:font-semibold " +
   "[&_h5]:my-2 [&_h5]:text-base [&_h5]:font-semibold " +
+  "[&_blockquote]:my-3 " +
+  "[&_blockquote]:border-l-4 " +
+  "[&_blockquote]:border-gray-300 " +
+  "[&_blockquote]:pl-4 " +
+  "[&_blockquote]:italic " +
+  "[&_blockquote]:text-gray-600 " +
   "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 " +
   "[&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 " +
   "[&_li]:my-1 " +
@@ -123,6 +132,13 @@ export default function RichTextEditor() {
   const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [linkMode, setLinkMode] = useState("insert");
   const [linkForm, setLinkForm] = useState(createEmptyLinkForm);
+  const [imageModalOpen, setImageModalOpen] = useState(false);
+
+  const [imageForm, setImageForm] = useState({
+    src: "",
+    alt: "",
+    title: "",
+  });
 
   const editor = useEditor({
     extensions: [
@@ -135,12 +151,22 @@ export default function RichTextEditor() {
           openOnClick: false,
           enableClickSelection: true,
         },
+
+        code: false,
+        codeBlock: false,
       }),
 
       TextAlign.configure({
         types: ["heading", "paragraph"],
       }),
+
+      Image.configure({
+        inline: false,
+        allowBase64: false,
+      }),
     ],
+
+
 
     content: "",
     immediatelyRender: false,
@@ -174,6 +200,40 @@ export default function RichTextEditor() {
     setLinkModalOpen(false);
     setLinkMode("insert");
     setLinkForm(createEmptyLinkForm());
+  };
+
+  const closeImageModal = () => {
+    setImageModalOpen(false);
+
+    setImageForm({
+      src: "",
+      alt: "",
+      title: "",
+    });
+  };
+
+  const handleImageSubmit = (event) => {
+    event.preventDefault();
+
+    if (!editor) return;
+
+    const src = imageForm.src.trim();
+    const alt = imageForm.alt.trim();
+    const title = imageForm.title.trim();
+
+    if (!src || !alt) return;
+
+    editor
+      .chain()
+      .focus()
+      .setImage({
+        src,
+        alt,
+        title: title || null,
+      })
+      .run();
+
+    closeImageModal();
   };
 
   const handleTextStyleChange = (event) => {
@@ -351,8 +411,8 @@ export default function RichTextEditor() {
           }
           disabled={!editor}
           className={`${TOOLBAR_BUTTON_CLASS} ${editor && !editor.isActive({ textAlign: "center" })
-              ? "border-blue-400 bg-blue-50 text-blue-600"
-              : ""
+            ? "border-blue-400 bg-blue-50 text-blue-600"
+            : ""
             }`}
           title="Align left"
           aria-label="Align left"
@@ -370,8 +430,8 @@ export default function RichTextEditor() {
           }
           disabled={!editor}
           className={`${TOOLBAR_BUTTON_CLASS} ${editor?.isActive({ textAlign: "center" })
-              ? "border-blue-400 bg-blue-50 text-blue-600"
-              : ""
+            ? "border-blue-400 bg-blue-50 text-blue-600"
+            : ""
             }`}
           title="Align center"
           aria-label="Align center"
@@ -419,6 +479,26 @@ export default function RichTextEditor() {
 
         <button
           type="button"
+          onClick={() =>
+            editor?.chain().focus().toggleBlockquote().run()
+          }
+          disabled={!editor}
+          className={`${TOOLBAR_BUTTON_CLASS} ${editor?.isActive("blockquote")
+            ? "border-blue-400 bg-blue-50 text-blue-600"
+            : ""
+            }`}
+          title="Blockquote"
+          aria-label="Blockquote"
+          aria-pressed={editor?.isActive("blockquote") || false}
+        >
+          <Quote className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
           onClick={handleOpenLinkModal}
           disabled={linkButtonDisabled}
           className={`${TOOLBAR_BUTTON_CLASS} ${editor?.isActive("link")
@@ -430,6 +510,20 @@ export default function RichTextEditor() {
           aria-pressed={editor?.isActive("link") || false}
         >
           <Link2 className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+          onClick={() => setImageModalOpen(true)}
+          disabled={!editor}
+          className={TOOLBAR_BUTTON_CLASS}
+          title="Insert image"
+          aria-label="Insert image"
+        >
+          <ImageIcon className="h-4 w-4" />
         </button>
 
         <button
@@ -629,6 +723,153 @@ export default function RichTextEditor() {
         </div>
       )}
 
+
+{/* Image Modal */}
+{imageModalOpen && (
+  <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/30 px-4">
+    <div
+      className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-5 shadow-xl"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rich-image-modal-title"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeImageModal();
+        }
+      }}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3
+            id="rich-image-modal-title"
+            className="text-base font-semibold text-gray-900"
+          >
+            Insert Image
+          </h3>
+
+          <p className="mt-1 text-xs text-gray-500">
+            Add an image using its URL and descriptive alternative text.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={closeImageModal}
+          className="flex h-8 w-8 items-center justify-center rounded-md border border-gray-300 text-gray-500 transition hover:bg-gray-100"
+          aria-label="Close image dialog"
+        >
+          ×
+        </button>
+      </div>
+
+      <form
+        className="mt-5 space-y-4"
+        onSubmit={handleImageSubmit}
+      >
+        <div>
+          <label
+            htmlFor="rich-image-src"
+            className="mb-1.5 block text-sm font-medium text-gray-800"
+          >
+            Image URL
+          </label>
+
+          <input
+            id="rich-image-src"
+            type="text"
+            autoFocus
+            value={imageForm.src}
+            onChange={(event) =>
+              setImageForm((current) => ({
+                ...current,
+                src: event.target.value,
+              }))
+            }
+            placeholder="https://example.com/image.jpg"
+            className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="rich-image-alt"
+            className="mb-1.5 block text-sm font-medium text-gray-800"
+          >
+            Alt Text
+          </label>
+
+          <input
+            id="rich-image-alt"
+            type="text"
+            value={imageForm.alt}
+            onChange={(event) =>
+              setImageForm((current) => ({
+                ...current,
+                alt: event.target.value,
+              }))
+            }
+            placeholder="Describe the image"
+            className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+          />
+
+          <p className="mt-1 text-xs text-gray-500">
+            Required for accessibility.
+          </p>
+        </div>
+
+        <div>
+          <label
+            htmlFor="rich-image-title"
+            className="mb-1.5 block text-sm font-medium text-gray-800"
+          >
+            Title
+            <span className="ml-1 font-normal text-gray-500">
+              (optional)
+            </span>
+          </label>
+
+          <input
+            id="rich-image-title"
+            type="text"
+            value={imageForm.title}
+            onChange={(event) =>
+              setImageForm((current) => ({
+                ...current,
+                title: event.target.value,
+              }))
+            }
+            placeholder="Optional image title"
+            className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="submit"
+            disabled={
+              !imageForm.src.trim() ||
+              !imageForm.alt.trim()
+            }
+            className="rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Insert Image
+          </button>
+
+          <button
+            type="button"
+            onClick={closeImageModal}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+)}
+
+
       {/* Editor */}
       <div className="overflow-hidden rounded-lg border border-gray-300 bg-white shadow-sm focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100">
         <EditorContent editor={editor} />
@@ -700,8 +941,6 @@ export default function RichTextEditor() {
     </div>
   );
 }
-
-
 
 
 

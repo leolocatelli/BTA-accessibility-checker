@@ -49,7 +49,6 @@ document
       "iframe",
       "object",
       "embed",
-      "img",
       "video",
       "audio",
       "picture",
@@ -61,7 +60,7 @@ document
       "tfoot",
       "tr",
       "th",
-      "td",
+      "td", 
     ].join(", "),
   )
   .forEach((element) => {
@@ -70,6 +69,22 @@ document
 
   document.body.querySelectorAll("*").forEach((element) => {
     const tagName = element.tagName;
+
+
+const imageSrc =
+  tagName === "IMG"
+    ? element.getAttribute("src")
+    : null;
+
+const imageAlt =
+  tagName === "IMG"
+    ? element.getAttribute("alt")
+    : null;
+
+const imageTitle =
+  tagName === "IMG"
+    ? element.getAttribute("title")
+    : null;
 
     // Preserve the URL of links.
     const href =

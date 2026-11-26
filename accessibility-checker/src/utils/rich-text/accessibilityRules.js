@@ -191,7 +191,33 @@ const accessibilityRules = [
   },
 },
 
+{
+  id: "image-missing-alt",
+  label: "Image missing alt text",
+  severity: "error",
+  enabled: true,
 
+  check(editor) {
+    const issues = [];
+
+    editor.state.doc.descendants((node) => {
+      if (node.type.name !== "image") return;
+
+      const alt = node.attrs.alt?.trim() || "";
+      const src = node.attrs.src || "";
+
+      if (!alt) {
+        issues.push({
+          message:
+            "Image is missing alternative text. Add a descriptive alt text.",
+          src,
+        });
+      }
+    });
+
+    return issues;
+  },
+},
 
 ];
 
