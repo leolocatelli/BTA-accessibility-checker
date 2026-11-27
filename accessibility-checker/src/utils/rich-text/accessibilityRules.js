@@ -219,6 +219,64 @@ const accessibilityRules = [
   },
 },
 
+{
+  id: "table-without-header",
+  label: "Table without header row",
+  severity: "warning",
+  enabled: true,
+
+  check(editor) {
+    const issues = [];
+
+    editor.state.doc.descendants((node) => {
+      if (node.type.name !== "table") return;
+
+      const firstRow = node.firstChild;
+
+      if (!firstRow) return;
+
+      const hasHeader = firstRow.content.content.some(
+        (cell) => cell.type.name === "tableHeader",
+      );
+
+      if (!hasHeader) {
+        issues.push({
+          message:
+            "Table does not have a header row. Add descriptive column headers.",
+        });
+      }
+    });
+
+    return issues;
+  },
+},
+
+{
+  id: "empty-table-header",
+  label: "Empty table header",
+  severity: "warning",
+  enabled: true,
+
+  check(editor) {
+    const issues = [];
+
+    editor.state.doc.descendants((node) => {
+      if (node.type.name !== "tableHeader") return;
+
+      const text = node.textContent.trim();
+
+      if (!text) {
+        issues.push({
+          message:
+            "A table header cell is empty. Add a descriptive column heading.",
+        });
+      }
+    });
+
+    return issues;
+  },
+},
+
 ];
 
 

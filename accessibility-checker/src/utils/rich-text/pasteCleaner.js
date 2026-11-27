@@ -7,84 +7,79 @@ export function cleanPastedHtml(html = "") {
   const document = parser.parseFromString(html, "text/html");
 
 
-// Normalize headings to the levels supported by the editor.
-document.body.querySelectorAll("h1").forEach((heading) => {
-  const replacement = document.createElement("h2");
+  // Normalize headings to the levels supported by the editor.
+  document.body.querySelectorAll("h1").forEach((heading) => {
+    const replacement = document.createElement("h2");
 
-  Array.from(heading.attributes).forEach((attribute) => {
-    replacement.setAttribute(
-      attribute.name,
-      attribute.value,
-    );
+    Array.from(heading.attributes).forEach((attribute) => {
+      replacement.setAttribute(
+        attribute.name,
+        attribute.value,
+      );
+    });
+
+    replacement.innerHTML = heading.innerHTML;
+    heading.replaceWith(replacement);
   });
 
-  replacement.innerHTML = heading.innerHTML;
-  heading.replaceWith(replacement);
-});
+  document.body.querySelectorAll("h6").forEach((heading) => {
+    const replacement = document.createElement("h5");
 
-document.body.querySelectorAll("h6").forEach((heading) => {
-  const replacement = document.createElement("h5");
+    Array.from(heading.attributes).forEach((attribute) => {
+      replacement.setAttribute(
+        attribute.name,
+        attribute.value,
+      );
+    });
 
-  Array.from(heading.attributes).forEach((attribute) => {
-    replacement.setAttribute(
-      attribute.name,
-      attribute.value,
-    );
+    replacement.innerHTML = heading.innerHTML;
+    heading.replaceWith(replacement);
   });
-
-  replacement.innerHTML = heading.innerHTML;
-  heading.replaceWith(replacement);
-});
 
 
 
   // Remove elements that should never enter the editor.
-document
-  .querySelectorAll(
-    [
-      "script",
-      "style",
-      "meta",
-      "link",
-      "iframe",
-      "object",
-      "embed",
-      "video",
-      "audio",
-      "picture",
-      "svg",
-      "canvas",
-      "table",
-      "thead",
-      "tbody",
-      "tfoot",
-      "tr",
-      "th",
-      "td", 
-    ].join(", "),
-  )
-  .forEach((element) => {
-    element.remove();
-  });
+  document
+    .querySelectorAll(
+      [
+        "script",
+        "style",
+        "meta",
+        "link",
+        "iframe",
+        "object",
+        "embed",
+        "video",
+        "audio",
+        "picture",
+        "svg",
+        "canvas",
+        "colgroup",
+        "col",
+      ].join(", "),
+    )
+    .forEach((element) => {
+      element.remove();
+    });
 
   document.body.querySelectorAll("*").forEach((element) => {
     const tagName = element.tagName;
 
 
-const imageSrc =
-  tagName === "IMG"
-    ? element.getAttribute("src")
-    : null;
+    const imageSrc =
+      tagName === "IMG"
+        ? element.getAttribute("src")
+        : null;
 
-const imageAlt =
-  tagName === "IMG"
-    ? element.getAttribute("alt")
-    : null;
+    const imageAlt =
+      tagName === "IMG"
+        ? element.getAttribute("alt")
+        : null;
 
-const imageTitle =
-  tagName === "IMG"
-    ? element.getAttribute("title")
-    : null;
+    const imageTitle =
+      tagName === "IMG"
+        ? element.getAttribute("title")
+        : null;
 
     // Preserve the URL of links.
     const href =
@@ -115,6 +110,18 @@ const imageTitle =
     // Restore only attributes/styles supported by our editor.
     if (tagName === "A" && href) {
       element.setAttribute("href", href);
+    }
+
+    if (tagName === "IMG" && imageSrc) {
+      element.setAttribute("src", imageSrc);
+
+      if (imageAlt) {
+        element.setAttribute("alt", imageAlt);
+      }
+
+      if (imageTitle) {
+        element.setAttribute("title", imageTitle);
+      }
     }
 
     if (

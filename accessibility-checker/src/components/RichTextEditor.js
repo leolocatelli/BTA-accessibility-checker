@@ -6,6 +6,7 @@ import {
   Italic,
   Link2,
   ImageIcon,
+  Table2,
   List,
   Quote,
   ListOrdered,
@@ -23,6 +24,7 @@ import StarterKit from "@tiptap/starter-kit";
 import TurndownService from "turndown";
 import TextAlign from "@tiptap/extension-text-align";
 import Image from "@tiptap/extension-image";
+import { TableKit } from "@tiptap/extension-table";
 
 import { runAccessibilityChecks } from "../utils/rich-text/accessibilityRules";
 import { cleanPastedHtml } from "../utils/rich-text/pasteCleaner";
@@ -44,6 +46,19 @@ const EDITOR_CLASS =
   "[&_blockquote]:italic " +
   "[&_blockquote]:text-gray-600 " +
   "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 " +
+  "[&_table]:my-4 " +
+  "[&_table]:w-full " +
+  "[&_table]:border-collapse " +
+  "[&_table]:table-fixed " +
+  "[&_th]:border [&_th]:border-gray-300 " +
+  "[&_th]:bg-gray-100 " +
+  "[&_th]:px-3 [&_th]:py-2 " +
+  "[&_th]:text-left [&_th]:font-semibold " +
+  "[&_td]:border [&_td]:border-gray-300 " +
+  "[&_td]:px-3 [&_td]:py-2 " +
+  "[&_td]:align-top " +
+  "[&_th_p]:my-0 " +
+  "[&_td_p]:my-0 " +
   "[&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 " +
   "[&_li]:my-1 " +
   "[&_a]:text-blue-600 [&_a]:underline [&_a]:underline-offset-2 [&_a]:cursor-pointer";
@@ -54,6 +69,8 @@ const turndownService = new TurndownService({
   emDelimiter: "*",
   strongDelimiter: "**",
 });
+
+
 
 turndownService.addRule("centeredBlock", {
   filter(node) {
@@ -79,6 +96,76 @@ turndownService.addRule("centeredBlock", {
     const cleanContent = content.trim();
 
     return `\n\n:::\n${prefix}${cleanContent}\n:::\n\n`;
+  },
+});
+
+
+turndownService.addRule("tiptapTable", {
+  filter(node) {
+    return node.nodeName === "TABLE";
+  },
+
+  replacement(content, node) {
+    const rows = Array.from(node.querySelectorAll("tr"));
+
+    if (rows.length === 0) {
+      return "";
+    }
+
+    const getCellMarkdown = (cell) => {
+      const markdown = turndownService
+        .turndown(cell.innerHTML)
+        .replace(/\n+/g, " ")
+        .replace(/\|/g, "\\|")
+        .trim();
+
+      return markdown;
+    };
+
+    const tableRows = rows.map((row) => {
+      return Array.from(row.children)
+        .filter(
+          (cell) =>
+            cell.nodeName === "TH" ||
+            cell.nodeName === "TD",
+        )
+        .map(getCellMarkdown);
+    });
+
+    if (tableRows.length === 0) {
+      return "";
+    }
+
+    const columnCount = Math.max(
+      ...tableRows.map((row) => row.length),
+    );
+
+    const normalizedRows = tableRows.map((row) => {
+      const cells = [...row];
+
+      while (cells.length < columnCount) {
+        cells.push("");
+      }
+
+      return cells;
+    });
+
+    const header = normalizedRows[0];
+
+    const separator = Array(columnCount).fill("---");
+
+    const body = normalizedRows.slice(1);
+
+    const formatRow = (row) =>
+      `| ${row.join(" | ")} |`;
+
+    const markdownRows = [
+      formatRow(header),
+      formatRow(separator),
+      ...body.map(formatRow),
+    ];
+
+    return `\n\n${markdownRows.join("\n")}\n\n`;
   },
 });
 
@@ -163,6 +250,12 @@ export default function RichTextEditor() {
       Image.configure({
         inline: false,
         allowBase64: false,
+      }),
+
+      TableKit.configure({
+        table: {
+          resizable: false,
+        },
       }),
     ],
 
@@ -532,6 +625,27 @@ export default function RichTextEditor() {
             editor
               ?.chain()
               .focus()
+              .insertTable({
+                rows: 3,
+                cols: 3,
+                withHeaderRow: true,
+              })
+              .run()
+          }
+          disabled={!editor}
+          className={TOOLBAR_BUTTON_CLASS}
+          title="Insert table"
+          aria-label="Insert table"
+        >
+          <Table2 className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            editor
+              ?.chain()
+              .focus()
               .toggleBulletList()
               .run()
           }
@@ -612,6 +726,70 @@ export default function RichTextEditor() {
 
         </button>
       </div>
+
+{editor?.isActive("table") && (
+  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
+    <span className="mr-1 text-sm font-medium text-gray-700">
+      Table
+    </span>
+
+    <button
+      type="button"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() =>
+        editor.chain().focus().addRowAfter().run()
+      }
+      className={TOOLBAR_BUTTON_CLASS}
+    >
+      Add Row
+    </button>
+
+    <button
+      type="button"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() =>
+        editor.chain().focus().deleteRow().run()
+      }
+      className={TOOLBAR_BUTTON_CLASS}
+    >
+      Delete Row
+    </button>
+
+    <button
+      type="button"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() =>
+        editor.chain().focus().addColumnAfter().run()
+      }
+      className={TOOLBAR_BUTTON_CLASS}
+    >
+      Add Column
+    </button>
+
+    <button
+      type="button"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() =>
+        editor.chain().focus().deleteColumn().run()
+      }
+      className={TOOLBAR_BUTTON_CLASS}
+    >
+      Delete Column
+    </button>
+
+    <button
+      type="button"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() =>
+        editor.chain().focus().deleteTable().run()
+      }
+      className={`${TOOLBAR_BUTTON_CLASS} border-red-300 text-red-600 hover:bg-red-50`}
+    >
+      Delete Table
+    </button>
+  </div>
+)}
+
 
       {/* Link Modal */}
       {linkModalOpen && (
@@ -724,150 +902,150 @@ export default function RichTextEditor() {
       )}
 
 
-{/* Image Modal */}
-{imageModalOpen && (
-  <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/30 px-4">
-    <div
-      className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-5 shadow-xl"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="rich-image-modal-title"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          closeImageModal();
-        }
-      }}
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h3
-            id="rich-image-modal-title"
-            className="text-base font-semibold text-gray-900"
+      {/* Image Modal */}
+      {imageModalOpen && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/30 px-4">
+          <div
+            className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-5 shadow-xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rich-image-modal-title"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                closeImageModal();
+              }
+            }}
           >
-            Insert Image
-          </h3>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3
+                  id="rich-image-modal-title"
+                  className="text-base font-semibold text-gray-900"
+                >
+                  Insert Image
+                </h3>
 
-          <p className="mt-1 text-xs text-gray-500">
-            Add an image using its URL and descriptive alternative text.
-          </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  Add an image using its URL and descriptive alternative text.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeImageModal}
+                className="flex h-8 w-8 items-center justify-center rounded-md border border-gray-300 text-gray-500 transition hover:bg-gray-100"
+                aria-label="Close image dialog"
+              >
+                ×
+              </button>
+            </div>
+
+            <form
+              className="mt-5 space-y-4"
+              onSubmit={handleImageSubmit}
+            >
+              <div>
+                <label
+                  htmlFor="rich-image-src"
+                  className="mb-1.5 block text-sm font-medium text-gray-800"
+                >
+                  Image URL
+                </label>
+
+                <input
+                  id="rich-image-src"
+                  type="text"
+                  autoFocus
+                  value={imageForm.src}
+                  onChange={(event) =>
+                    setImageForm((current) => ({
+                      ...current,
+                      src: event.target.value,
+                    }))
+                  }
+                  placeholder="https://example.com/image.jpg"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="rich-image-alt"
+                  className="mb-1.5 block text-sm font-medium text-gray-800"
+                >
+                  Alt Text
+                </label>
+
+                <input
+                  id="rich-image-alt"
+                  type="text"
+                  value={imageForm.alt}
+                  onChange={(event) =>
+                    setImageForm((current) => ({
+                      ...current,
+                      alt: event.target.value,
+                    }))
+                  }
+                  placeholder="Describe the image"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                />
+
+                <p className="mt-1 text-xs text-gray-500">
+                  Required for accessibility.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="rich-image-title"
+                  className="mb-1.5 block text-sm font-medium text-gray-800"
+                >
+                  Title
+                  <span className="ml-1 font-normal text-gray-500">
+                    (optional)
+                  </span>
+                </label>
+
+                <input
+                  id="rich-image-title"
+                  type="text"
+                  value={imageForm.title}
+                  onChange={(event) =>
+                    setImageForm((current) => ({
+                      ...current,
+                      title: event.target.value,
+                    }))
+                  }
+                  placeholder="Optional image title"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={
+                    !imageForm.src.trim() ||
+                    !imageForm.alt.trim()
+                  }
+                  className="rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Insert Image
+                </button>
+
+                <button
+                  type="button"
+                  onClick={closeImageModal}
+                  className="rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-
-        <button
-          type="button"
-          onClick={closeImageModal}
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-gray-300 text-gray-500 transition hover:bg-gray-100"
-          aria-label="Close image dialog"
-        >
-          ×
-        </button>
-      </div>
-
-      <form
-        className="mt-5 space-y-4"
-        onSubmit={handleImageSubmit}
-      >
-        <div>
-          <label
-            htmlFor="rich-image-src"
-            className="mb-1.5 block text-sm font-medium text-gray-800"
-          >
-            Image URL
-          </label>
-
-          <input
-            id="rich-image-src"
-            type="text"
-            autoFocus
-            value={imageForm.src}
-            onChange={(event) =>
-              setImageForm((current) => ({
-                ...current,
-                src: event.target.value,
-              }))
-            }
-            placeholder="https://example.com/image.jpg"
-            className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-          />
-        </div>
-
-        <div>
-          <label
-            htmlFor="rich-image-alt"
-            className="mb-1.5 block text-sm font-medium text-gray-800"
-          >
-            Alt Text
-          </label>
-
-          <input
-            id="rich-image-alt"
-            type="text"
-            value={imageForm.alt}
-            onChange={(event) =>
-              setImageForm((current) => ({
-                ...current,
-                alt: event.target.value,
-              }))
-            }
-            placeholder="Describe the image"
-            className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-          />
-
-          <p className="mt-1 text-xs text-gray-500">
-            Required for accessibility.
-          </p>
-        </div>
-
-        <div>
-          <label
-            htmlFor="rich-image-title"
-            className="mb-1.5 block text-sm font-medium text-gray-800"
-          >
-            Title
-            <span className="ml-1 font-normal text-gray-500">
-              (optional)
-            </span>
-          </label>
-
-          <input
-            id="rich-image-title"
-            type="text"
-            value={imageForm.title}
-            onChange={(event) =>
-              setImageForm((current) => ({
-                ...current,
-                title: event.target.value,
-              }))
-            }
-            placeholder="Optional image title"
-            className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <button
-            type="submit"
-            disabled={
-              !imageForm.src.trim() ||
-              !imageForm.alt.trim()
-            }
-            className="rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Insert Image
-          </button>
-
-          <button
-            type="button"
-            onClick={closeImageModal}
-            className="rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100"
-          >
-            Cancel
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-)}
+      )}
 
 
       {/* Editor */}
